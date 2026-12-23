@@ -1,0 +1,119 @@
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Север · Радар ДТП</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10171e;color:#f6fafc;font:15px Arial,sans-serif}header,nav,.line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header{padding:20px 4%;border-bottom:1px solid #35404b}strong{font-size:21px;letter-spacing:1px;margin-right:auto}b,a{color:#bcf568}button,a{font:inherit;cursor:pointer;border-radius:12px;padding:12px 16px;text-decoration:none}button{background:#202d38;color:white;border:1px solid #384753}button[aria-pressed=true],.primary{background:#bcf568;color:#152009;border-color:#bcf568}main{padding:24px 4%}section{display:grid;grid-template-columns: minmax(330px,36%) 1fr;gap:18px;margin-top:22px}article,#map{background:#19232e;border-radius:20px;overflow:hidden;position:relative}article{padding:22px}h2{margin:0 auto 0 0}p,small{color:#afbfcb;line-height:1.55}#status{color:#ffcb83}#map{height:68vh;min-height:400px}iframe,#layer{border:none;width:100%;height:100%}.card{padding:20px 0;border-top:1px solid #394550}.card button{padding:8px}h3{margin:9px 0 14px}#demo{margin-left:auto}#empty{text-align:center;padding:45px 0}svg{vertical-align:middle;margin-right:10px}#note{color:#ffcb83} @media(max-width:800px){section{display:flex;flex-direction:column}#map{height:45vh;min-height:310px}#demo{margin:0}button{padding:10px;font-size:14px}}
+
+#diagram{position:absolute;inset:0;background:#172931;display:grid;place-items:center}
+#diagram svg{width:100%;height:100%;position:absolute;margin:0}
+#switch{position:absolute;right:14px;top:14px;z-index:2}
+#toast{position:fixed;bottom:15px;left:5%;right:5%;margin:auto;max-width:470px;background:#bcf568;color:#152009;padding:18px;border-radius:16px;z-index:5;font-weight:bold}
+#diagram[hidden],#layer[hidden]{display:none}
+#demo{background:#ffbc71;color:#251a10}
+details{margin-top:16px;color:#c3d3de}summary{cursor:pointer}
+@media(max-width:800px){#map{order:-1}header{font-size:13px}#alerts{padding:9px}#switch{top:auto;bottom:6px}}
+</style>
+<header><strong><svg width="34" height="34" viewBox="0 0 34 34" stroke="#bcf568" fill="none" stroke-width="2"><circle cx="17" cy="17" r="15"/><circle cx="17" cy="17" r="9"/><path d="M17 17L30 4"/><circle cx="17" cy="17" r="2" fill="#bcf568"/></svg>СЕВЕР <small> / ДТП</small></strong><span id="status"></span><button id="alerts">Уведомления на телефоне</button></header>
+<main><nav id="zones"><button id="demo">+ Симуляция ДТП</button></nav><details><summary>Каналы уведомлений</summary><p>1. Telegram · <span id="tg">не настроен</span>. Для отправки нужны токен и номер чата на сервере.</p><p>2. В приложении · баннер и звук при симуляции. Для системных уведомлений нажмите кнопку в шапке. Оставьте страницу открытой.</p></details><div hidden id="toast" role="status"></div><p id="note"></p>
+<section><article><div class="line"><h2>Свежие ДТП</h2><b id="count"></b></div><p>За последние 15 минут · <span id="checked"></span></p><div id="rows"></div></article><div id="map"><div id="layer" hidden></div><div id="diagram">
+<svg viewBox="0 0 600 480" xmlns="http://www.w3.org/2000/svg">
+<defs><pattern id="grid" width="54" height="75" patternTransform="rotate(32)" patternUnits="userSpaceOnUse"><path d="M0 75V0H54M25 0V75" stroke="#293e47" fill="none" stroke-width="3"/></pattern></defs>
+<path fill="url(#grid)" d="M-400 -400h1500v1500H-400z"/>
+<path fill="#1d403b" d="M225 335L304 287 437 286 505 410 370 510 262 435Z M32 41L203 95 137 180 5 142Z"/>
+<path d="M-30 98Q200 280 250 210T730 195" stroke="#28556b" stroke-width="14" fill="none"/>
+<g fill="none" stroke="#50656e" stroke-width="6"><path d="M-200 490Q120 28 640 520M48 520L152 358 98 -90M-80 320L470 235 800 260M-50 463L300 240 650 70"/><path stroke="#b09b6d" d="M125 560L300 240 406 78 450 -80"/></g>
+<g fill="#e3edf2" font-size="18" font-weight="bold"><text x="50" y="406">Север Москвы</text><text x="191" y="216">Мытищи</text><text x="443" y="274">Королёв</text><text x="299" y="65">Пушкино</text><text x="333" y="386" font-size="14" fill="#79bda4">Лосиный Остров</text></g>
+<g id="dots"></g></svg></div><button id="switch">Яндекс Карты ↗</button></div></section>
+<p>Слой Яндекс Карт и лента TomTom обновляются независимо. Границы районов приблизительные. <a target="_blank" href="https://yandex.ru/maps/?ll=37.739,55.93&z=11&l=map,trf">Яндекс Карты ↗</a></p></main>
+<script>
+const $=id=>document.getElementById(id), names=['Север Москвы','Мытищи','Королёв','Пушкино'], seen=new Set()
+const places=[[37.58,55.86,152,358,'Дмитровское шоссе'],[37.74,55.91,300,240,'Ярославское шоссе'],[37.85,55.92,470,235,'Проспект Космонавтов'],[37.85,56.01,406,78,'Московский проспект']]
+let sample=false,ready=false
+function showMap(on){
+ $('diagram').hidden=on;$('layer').hidden=!on;$('switch').textContent=on?'К схеме':'Яндекс Карты ↗'
+ if(on&&!ready){ready=true;init(window.keyValue)}
+ if(on&&map)map.container.fitToViewport()
+}
+$('switch').onclick=()=>showMap(!$('diagram').hidden)
+let data=[],test=null,map,enabled=false,started=false,signature=''
+const now=()=>Date.now()/1000
+for(const name of names){
+ const btn=document.createElement('button');btn.textContent=name;btn.setAttribute('aria-pressed','true')
+ btn.onclick=()=>{btn.setAttribute('aria-pressed',btn.getAttribute('aria-pressed')!='true');render()}
+ $('zones').insertBefore(btn,$('demo'))
+}
+function frame(x=37.739,y=55.93,z=10){
+ const el=document.createElement('iframe');el.title='Яндекс Карты';el.src='https://yandex.ru/map-widget/v1/?ll='+x+'%2C'+y+'&z='+z+'&l=map%2Ctrf'+(z>10?'&pt='+x+','+y+',pm2rdm':'');$('layer').replaceChildren(el)
+}
+function init(key){
+ if(!key)return frame()
+ const s=document.createElement('script');s.src='https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey='+encodeURIComponent(key)
+ s.onerror=()=>frame();s.onload=()=>ymaps.ready(()=>{
+ $('layer').replaceChildren();map=new ymaps.Map('layer',{center:[55.93,37.739],zoom:10,controls:['zoomControl','trafficControl']})
+ const c=map.controls.get('trafficControl');c.getProvider('traffic#actual').state.set('infoLayerShown',true);c.state.set('trafficShown',true);signature='';render()
+ });document.head.append(s)
+}
+function render(){
+ const active=Array.from(document.querySelectorAll('nav [aria-pressed=true]'),e=>e.textContent)
+ const list=(test?[test,...data]:data).filter(a=>active.includes(a.z)&&now()-a.t<900)
+ $('count').textContent=list.length;$('rows').replaceChildren()
+ $('dots').innerHTML=places.map(([, ,x,y],i)=>{
+ const current=list.some(a=>a.z===names[i]),color=current?'#ff785f':'#9db4be'
+ return '<g transform="translate('+x+' '+y+')"><circle r="26" fill="'+color+'" opacity=".22"/><circle r="14" fill="'+color+'"/><text y="6" fill="#132730" font-weight="bold" font-size="19" text-anchor="middle">'+(current?'!':'')+'</text></g>'
+}).join('')
+ const sig=JSON.stringify(list.map(a=>[a.id,a.x,a.y]))
+ if(map&&sig!==signature){map.geoObjects.removeAll();for(const a of list)map.geoObjects.add(new ymaps.Placemark([a.y,a.x],{iconContent:a===test?'Тест':'ДТП'},{preset:'islands#redStretchyIcon'}));signature=sig}
+ if(!list.length)$('rows').innerHTML='<p id="empty">'+(!active.length?'Выберите район': 'В ленте пока нет событий')+'</p>'
+ for(const a of list){
+ const title=(a.demo?'ТЕСТ · ':'')+'ДТП · '+a.z
+ if(enabled&&!seen.has(a.id)){try{notifyUser(title,a)}catch{$('note').textContent='Браузер не поддерживает показ уведомлений. Используйте Telegram.'}}
+ if(!seen.has(a.id)&&(a===test||!a.demo))banner(a);seen.add(a.id)
+ const el=document.createElement('div');el.className='card';el.innerHTML='<b></b><h3></h3><button>На карте</button><a target="_blank">Маршрут ↗</a>'
+ el.firstChild.textContent=title+' · '+Math.max(0,Math.floor((now()-a.t)/60))+' мин назад'
+ el.children[1].textContent=a.name
+ el.children[2].onclick=()=>{showMap(true);if(map)map.setCenter([a.y,a.x],15);else frame(a.x,a.y,15);$('map').scrollIntoView({behavior:'smooth'})}
+ el.lastChild.href='https://yandex.ru/maps/?rtext=~'+a.y+','+a.x+'&rtt=auto';$('rows').append(el)
+ }
+}
+async function notifyUser(title,a){
+ try{
+ const opts={body:a.name,tag:a.id}
+ if('serviceWorker' in navigator&&location.protocol!=='file:'){
+ const reg=await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;await reg.showNotification(title,opts)
+ }else new Notification(title,opts)
+ }catch{$('note').textContent='Системное уведомление недоступно. Баннер работает в приложении.'}
+}
+let timer
+function banner(a){
+ $('toast').hidden=false;$('toast').textContent=(a.demo?'ТЕСТ · ':'')+'ДТП · '+a.z+' · '+a.name
+ clearTimeout(timer);timer=setTimeout(()=>$('toast').hidden=true,5500)
+ try{const ctx=new AudioContext(),osc=ctx.createOscillator(),g=ctx.createGain();g.gain.value=.09;osc.frequency.value=740;osc.connect(g).connect(ctx.destination);osc.start();osc.stop(ctx.currentTime+.25);osc.onended=()=>ctx.close()}catch{}
+}
+$('demo').onclick=()=>{
+ const btn=document.querySelector('nav [aria-pressed=true]')
+ if(!test&&!btn){$('note').textContent='Выберите район для теста';return}
+ if(test){test=null;$('toast').hidden=true;showMap(false)}else{
+ const z=btn.textContent,[x,y]=[[37.58,55.86],[37.74,55.91],[37.85,55.92],[37.85,56.01]][names.indexOf(z)]
+ test={id:'test'+now(),z,x,y,t:now(),demo:true,name:places[names.indexOf(z)][4]}}
+ $('demo').textContent=test?'Убрать тест':'+ Симуляция ДТП';render()
+}
+$('alerts').onclick=async()=>{
+ enabled=!enabled&&'Notification' in window&&await Notification.requestPermission()==='granted'
+ $('alerts').textContent=enabled?'Выключить уведомления':'Уведомления на телефоне'
+ $('note').textContent=enabled?'Оставьте вкладку открытой. Фильтры действуют на уведомления браузера.':'Уведомления выключены. Для включения нужны HTTPS или localhost и разрешение браузера.'
+}
+function examples(){
+ if(sample)return
+ sample=true
+ data=[1,2,3].map((i,j)=>({id:'demo'+i,x:places[i][0],y:places[i][1],name:places[i][4],z:names[i],t:now()-[60,240,480][j],demo:true}))
+ $('status').textContent='ДЕМО · учебные события';$('checked').textContent='пример ленты'
+}
+async function refresh(){
+ if(location.protocol==='file:'||location.hostname.endsWith('.github.io')){examples();render();return}
+ try{const d=await (await fetch('/data',{signal:AbortSignal.timeout(6000)})).json()
+ if(d.status==='Источник ДТП не подключён')examples();else{sample=false;data=d.rows}
+ $('tg').textContent=d.telegram||'не настроен'
+ if(!sample){$('status').textContent=d.status+' '+d.telegram;$('checked').textContent=d.checked?'проверка в '+new Date(d.checked*1000).toLocaleTimeString('ru'):'нет данных'
+ }window.keyValue=d.mapKey
+ }catch{$('status').textContent='Нет связи с сервером'}
+ render();setTimeout(refresh,5000)
+}refresh()
+</script></html>
