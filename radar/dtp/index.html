@@ -1,0 +1,89 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a22"><meta name="robots" content="noindex"><link rel="manifest" href="../manifest.webmanifest"><link rel="apple-touch-icon" href="../icon.png"><title>Север • ДТП</title>
+<style>
+*{box-sizing:border-box}body{background:#101a22;color:#f5f8fc;font:16px/1.45 system-ui;margin:auto;max-width:740px;padding:24px 18px}header,.row{display:flex;align-items:center;gap:12px}header{font-weight:800;letter-spacing:2px;margin-bottom:26px}header a{margin-left:auto;font-size:14px;letter-spacing:0}img{width:42px}a{color:#c3fa72}p,small,summary{color:#b4c6d3}section,article{background:#1b2a36;border-radius:20px;padding:18px;margin:14px 0}h1{font-size:27px;margin:8px 0}h2{font-size:19px;margin:0}button{background:#293e4d;border:0;color:white;border-radius:14px;padding:13px;font:inherit;cursor:pointer}button[aria-pressed=true]{color:#c3fa72;box-shadow:inset 0 0 0 1px #8db961;background:#223834}#zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}#enable{width:100%;background:#c3fa72;color:#14251c;font-weight:700}#state{color:#ffcb88}#check{margin-left:auto}#help{font-size:15px}summary{cursor:pointer}article{overflow-wrap:anywhere}#map{display:block;text-align:center;padding:12px;border:1px solid #536470;border-radius:14px;text-decoration:none}
+iframe{display:block;width:100%;height:44vh;min-height:290px;border:0;border-radius:16px;margin:12px 0;background:#20313e}select{font:inherit;width:100%;background:#213747;color:white;padding:13px;border-radius:12px;border:1px solid #536470}.maps a{flex:1;text-align:center;padding:11px 4px;background:#233843;border-radius:12px;text-decoration:none}.maps{margin-bottom:14px}#state{font-size:14px;margin:12px 0}
+</style>
+<a href="../">← К заказам</a><header><img src="../icon.png" alt=""> СЕВЕР / ДТП <a href="https://yandex.ru/maps/?ll=37.739,55.93&z=11&l=map,trf">Яндекс Карты ↗</a></header>
+<h1>Дорожная обстановка</h1><select aria-label="Участок карты" id="area"><option>М-8 · Ярославское шоссе</option><option>Север Москвы</option><option>Мытищи</option><option>Королёв</option><option>Пушкино</option></select>
+<iframe id="road" title="Яндекс Карты — дорожная обстановка" allowfullscreen></iframe>
+<div class="row maps"><a id="ya" target="_blank" rel="noopener">Яндекс Карты ↗</a><a id="go" target="_blank" rel="noopener">Google Maps ↗</a></div>
+<details><summary>Найти М-8 у Фрунзе, 13</summary><p>Проверьте населённый пункт в результатах поиска.</p><div class="row maps"><a href="https://yandex.ru/maps/?text=Ярославское+шоссе+улица+Фрунзе+13+Московская+область&amp;l=map,trf" target="_blank">Яндекс ↗</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Ярославское+шоссе+Фрунзе+13+Московская+область" target="_blank">Google ↗</a></div></details>
+<p>Для проверки ДТП откройте нужную карту и включите дорожные события. Встроенная карта может показывать меньше значков. Уведомления по отметкам на картах недоступны.</p>
+<h2>Сообщения из каналов</h2><div id="state" role="status">Подключаемся к сводкам…</div>
+<section><h2>Уведомления из каналов</h2><p id="help">В Safari нажмите «Поделиться» → «На экран Домой». Откройте «Север» с новой иконки и разрешите уведомления. Нужна iOS 16.4 или новее.</p><div id="zones"></div>
+<button id="enable">Включить уведомления</button><p id="hint" role="status"></p><button id="off" hidden>Отключить</button></section>
+<div class="row"><h2>За последний час</h2><button id="check">Обновить</button></div><div id="feed"></div>
+<p>Уведомления приходят о публикациях не старше 15 минут. Время публикации может отличаться от времени ДТП. Район определяется по тексту, возможны ошибки и пропуски.</p>
+<details><summary>Открытые источники</summary><p id="links"></p>Проверка каждую минуту. Число доступных каналов показывает, сколько страниц удалось прочитать. Данные не синхронизированы с отметками Яндекса.</details>
+<script>
+const api='https://osvlvmowmvommxouqjhg.supabase.co/functions/v1/radar',el=id=>document.getElementById(id),names=['Север Москвы','Мытищи','Королёв','Пушкино'],channels=['DtOperativno','moscowmap','mytischi_live','korolev_tut','pushkino_official']
+const area=el('area')
+area.selectedIndex=Number(localStorage.area||0)
+area.onchange=()=>{
+ localStorage.area=area.selectedIndex
+ const [x,y,z]=[[37.782,55.916,12],[37.56,55.861,12],[37.733,55.912,13],[37.854,55.922,13],[37.848,56.01,13]][area.selectedIndex]
+ const q='?ll='+x+'%2C'+y+'&z='+z+'&l=map%2Ctrf'
+ el('road').src='https://yandex.ru/map-widget/v1/'+q
+ el('ya').href='https://yandex.ru/maps/'+q
+ el('go').href='https://www.google.com/maps/@?api=1&map_action=map&center='+y+'%2C'+x+'&zoom='+z+'&layer=traffic'
+}
+area.onchange()
+let data,active=JSON.parse(localStorage.zones||'[0,1,2,3]'),reg
+const app=navigator.standalone||matchMedia('(display-mode: standalone)').matches
+if(app)el('help').textContent='Выберите районы. После включения придёт проверочное уведомление.'
+for(const c of channels)el('links').insertAdjacentHTML('beforeend','<a href="https://t.me/s/'+c+'">@'+c+'</a><br>')
+function draw(){
+ el('zones').replaceChildren()
+ names.forEach((name,i)=>{
+ const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',active.includes(i))
+ b.onclick=()=>{active=active.includes(i)?active.filter(n=>n!==i):[...active,i];localStorage.zones=JSON.stringify(active);draw();if(localStorage.on)el('hint').textContent='Нажмите «Сохранить и проверить», чтобы обновить подписку.'}
+ el('zones').append(b)
+ })
+ el('off').hidden=!localStorage.on
+ el('enable').textContent=localStorage.on?'Сохранить и проверить':'Включить уведомления'
+ el('feed').replaceChildren()
+ if(!data)return
+ for(const a of data.rows.filter(a=>active.includes(a.z)&&Date.now()-a.time<3600000)){
+ const item=document.createElement('article')
+ item.innerHTML='<b></b><p></p><a>Первоисточник ↗</a>'
+ item.firstChild.textContent=names[a.z]+' • '+clock(a.time)
+ item.children[1].textContent=a.msg;item.lastChild.href='https://t.me/'+a.id;el('feed').append(item)
+ }
+ if(!el('feed').children.length)el('feed').innerHTML='<p>В сводке нет подходящих публикаций. На дорогах могут быть ДТП.</p>'
+}
+function clock(t){return new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})}
+async function refresh(){
+ try{
+ const r=await fetch(api,{cache:'no-store',signal:AbortSignal.timeout(12000)})
+ const d=await r.json();if(!d.sources)throw Error()
+ data=d;const ok=d.sources.filter(Boolean).length
+ el('state').textContent=(Date.now()-d.checked>180000?'Сводка устарела · ':'')+'Проверка в '+clock(d.checked)+' МСК · '+ok+' из 5 каналов'
+ }catch{el('state').textContent='Связь со сводками потеряна. Повторите позже.';data=null}
+ draw()
+}
+async function change(stop){
+ const hint=el('hint')
+ if(!app)return hint.textContent='Сначала добавьте страницу на экран Домой через меню «Поделиться» в Safari.'
+ if(!reg||!data?.key)return hint.textContent='Нет связи с сервисом уведомлений. Обновите страницу.'
+ try{
+ if(!stop){
+ if(!active.length)return hint.textContent='Выберите хотя бы один район.'
+ if(await Notification.requestPermission()!=='granted')return hint.textContent='Разрешите уведомления для «Север» в настройках iPhone.'
+ }
+ hint.textContent='Проверяем соединение…'
+ let sub=await reg.pushManager.getSubscription()
+ if(!sub&&!stop)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(data.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))})
+ if(sub){
+ const r=await fetch(api,{method:'POST',body:JSON.stringify({sub,zones:stop?[]:active})})
+ if(!r.ok)throw Error()
+ if(stop)await sub.unsubscribe()
+ }
+ if(stop)delete localStorage.on;else localStorage.on='1'
+ hint.textContent=stop?'Отключено':'Apple приняла проверочное уведомление. Проверьте его на телефоне.'
+ draw()
+ }catch{hint.textContent='Подключение не подтверждено. Проверьте разрешения и повторите попытку.'}
+}
+el('enable').onclick=()=>change(false);el('off').onclick=()=>change(true)
+if('serviceWorker'in navigator)navigator.serviceWorker.register('../sw.js').then(()=>navigator.serviceWorker.ready).then(r=>reg=r)
+el('check').onclick=refresh;draw();refresh();setInterval(refresh,60000)
+</script></html>

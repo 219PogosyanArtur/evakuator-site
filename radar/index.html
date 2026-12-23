@@ -1,89 +1,110 @@
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a22"><meta name="robots" content="noindex"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.png"><title>Север • ДТП</title>
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101a22"><meta name="robots" content="noindex"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icon.png"><title>Север • Заказы</title>
 <style>
 *{box-sizing:border-box}body{background:#101a22;color:#f5f8fc;font:16px/1.45 system-ui;margin:auto;max-width:740px;padding:24px 18px}header,.row{display:flex;align-items:center;gap:12px}header{font-weight:800;letter-spacing:2px;margin-bottom:26px}header a{margin-left:auto;font-size:14px;letter-spacing:0}img{width:42px}a{color:#c3fa72}p,small,summary{color:#b4c6d3}section,article{background:#1b2a36;border-radius:20px;padding:18px;margin:14px 0}h1{font-size:27px;margin:8px 0}h2{font-size:19px;margin:0}button{background:#293e4d;border:0;color:white;border-radius:14px;padding:13px;font:inherit;cursor:pointer}button[aria-pressed=true]{color:#c3fa72;box-shadow:inset 0 0 0 1px #8db961;background:#223834}#zones{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}#enable{width:100%;background:#c3fa72;color:#14251c;font-weight:700}#state{color:#ffcb88}#check{margin-left:auto}#help{font-size:15px}summary{cursor:pointer}article{overflow-wrap:anywhere}#map{display:block;text-align:center;padding:12px;border:1px solid #536470;border-radius:14px;text-decoration:none}
 iframe{display:block;width:100%;height:44vh;min-height:290px;border:0;border-radius:16px;margin:12px 0;background:#20313e}select{font:inherit;width:100%;background:#213747;color:white;padding:13px;border-radius:12px;border:1px solid #536470}.maps a{flex:1;text-align:center;padding:11px 4px;background:#233843;border-radius:12px;text-decoration:none}.maps{margin-bottom:14px}#state{font-size:14px;margin:12px 0}
-</style>
-<header><img src="icon.png" alt=""> СЕВЕР / ДТП <a href="https://yandex.ru/maps/?ll=37.739,55.93&z=11&l=map,trf">Яндекс Карты ↗</a></header>
-<h1>Дорожная обстановка</h1><select aria-label="Участок карты" id="area"><option>М-8 · Ярославское шоссе</option><option>Север Москвы</option><option>Мытищи</option><option>Королёв</option><option>Пушкино</option></select>
-<iframe id="road" title="Яндекс Карты — дорожная обстановка" allowfullscreen></iframe>
-<div class="row maps"><a id="ya" target="_blank" rel="noopener">Яндекс Карты ↗</a><a id="go" target="_blank" rel="noopener">Google Maps ↗</a></div>
-<details><summary>Найти М-8 у Фрунзе, 13</summary><p>Проверьте населённый пункт в результатах поиска.</p><div class="row maps"><a href="https://yandex.ru/maps/?text=Ярославское+шоссе+улица+Фрунзе+13+Московская+область&amp;l=map,trf" target="_blank">Яндекс ↗</a><a href="https://www.google.com/maps/search/?api=1&amp;query=Ярославское+шоссе+Фрунзе+13+Московская+область" target="_blank">Google ↗</a></div></details>
-<p>Для проверки ДТП откройте нужную карту и включите дорожные события. Встроенная карта может показывать меньше значков. Уведомления по отметкам на картах недоступны.</p>
-<h2>Сообщения из каналов</h2><div id="state" role="status">Подключаемся к сводкам…</div>
-<section><h2>Уведомления из каналов</h2><p id="help">В Safari нажмите «Поделиться» → «На экран Домой». Откройте «Север» с новой иконки и разрешите уведомления. Нужна iOS 16.4 или новее.</p><div id="zones"></div>
-<button id="enable">Включить уведомления</button><p id="hint" role="status"></p><button id="off" hidden>Отключить</button></section>
-<div class="row"><h2>За последний час</h2><button id="check">Обновить</button></div><div id="feed"></div>
-<p>Уведомления приходят о публикациях не старше 15 минут. Время публикации может отличаться от времени ДТП. Район определяется по тексту, возможны ошибки и пропуски.</p>
-<details><summary>Открытые источники</summary><p id="links"></p>Проверка каждую минуту. Число доступных каналов показывает, сколько страниц удалось прочитать. Данные не синхронизированы с отметками Яндекса.</details>
-<script>
-const api='https://osvlvmowmvommxouqjhg.supabase.co/functions/v1/radar',el=id=>document.getElementById(id),names=['Север Москвы','Мытищи','Королёв','Пушкино'],channels=['DtOperativno','moscowmap','mytischi_live','korolev_tut','pushkino_official']
-const area=el('area')
-area.selectedIndex=Number(localStorage.area||0)
-area.onchange=()=>{
- localStorage.area=area.selectedIndex
- const [x,y,z]=[[37.782,55.916,12],[37.56,55.861,12],[37.733,55.912,13],[37.854,55.922,13],[37.848,56.01,13]][area.selectedIndex]
- const q='?ll='+x+'%2C'+y+'&z='+z+'&l=map%2Ctrf'
- el('road').src='https://yandex.ru/map-widget/v1/'+q
- el('ya').href='https://yandex.ru/maps/'+q
- el('go').href='https://www.google.com/maps/@?api=1&map_action=map&center='+y+'%2C'+x+'&zoom='+z+'&layer=traffic'
+
+input,textarea,select{width:100%;margin:5px 0 12px;border:1px solid #536470;border-radius:12px;padding:12px;font:inherit;color:white;background:#101a22}label{color:#bbcad5;font-size:14px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}summary{font-weight:bold;color:white;padding:10px 0}details{border-bottom:1px solid #374751;padding:4px}#gps,#save,#add{background:#c3fa72;color:#14251c;font-weight:650}button{margin:4px 0}small{display:block;margin:10px 0}article b{color:#c3fa72}article a{display:inline-block;margin:8px 14px 8px 0}h1{font-size:30px}#status{color:#ffcb88}#loc{font-size:14px}#feed:empty{display:none}</style>
+<header><img src="icon.png" alt=""> СЕВЕР <a href="./dtp/">Сводки ДТП ↗</a></header>
+<h1>Заказы эвакуатора</h1><p>Москва и Московская область</p>
+<button id="gps">Определить моё место</button> <button id="stop" hidden>Остановить</button>
+<small id="loc">С разрешения iPhone. Для уведомлений округлённая позиция передаётся серверу на 15 минут. Обновляется при открытом приложении.</small>
+<section><h2>Подбор заказов</h2><p id="status" role="status"></p>
+<details id="sources"><summary>Подключить Telegram</summary>
+<p>Добавьте до пяти открытых каналов с заявками. Введите @имена или ссылки t.me, каждую с новой строки. Нужна доступная лента без входа.</p>
+<textarea id="channels" rows="3" placeholder="@имя_канала"></textarea>
+<small>Откройте «Север» с экрана Домой на iPhone. При сохранении будет запрошено разрешение на уведомления. Названия каналов и настройки сохраняются на сервере. Сообщения отображаются за последний час.</small>
+<button id="save">Проверить и подключить</button> <button id="remove">Отключить ленты</button>
+<p id="info"></p>
+<p>Найденные группы с закрытой историей</p>
+<a href="https://t.me/evacuator_moscow">Эвакуаторы · Москва ↗</a><br><a href="https://t.me/evacuator_rus">Заказы · РФ ↗</a>
+<p>Для этих групп используйте вставку текста ниже.</p></details>
+<details><summary>Мой эвакуатор и расходы</summary>
+<div class="grid"><label>Минимум, ₽<input id="min" type="number" min="0"></label><label>Расходы, ₽/км<input id="cost" type="number" min="0"></label><label>Груз до, т<input id="mass" type="number" step=".1" min="0"></label><label>Подача до, км<input id="radius" type="number" min="0"></label></div>
+<small>Фильтры применяются сразу. Для уведомлений повторно нажмите «Проверить и подключить». Пустые поля не ограничивают подбор.</small></details>
+<details id="paste"><summary>Добавить из WhatsApp или Telegram</summary>
+<textarea id="msg" rows="5" placeholder="Вставьте сообщение диспетчера. Несколько заказов разделите пустой строкой."></textarea>
+<small>Текст хранится только на этом устройстве. Вставляйте заявки, которыми разрешено пользоваться.</small>
+<button id="add">Разобрать заявки</button></details></section>
+<div class="row"><h2>За последний час</h2><button id="reload" style="margin-left:auto">Обновить</button></div>
+<select id="sort"><option>Сначала подходящие</option><option>Ближайшие</option><option>По остатку</option><option>По цене</option><option>Новые</option></select>
+<div id="feed"></div>
+<small>Подача по прямой до координат или центра района. Остаток = цена минус расходы на подачу и указанное в тексте расстояние перевозки. Обратный путь, комиссии и простой не учтены. Проверяйте условия и доступность у диспетчера до выезда.</small>
+<script src="match.js"></script><script>
+const $=id=>document.getElementById(id),api='https://osvlvmowmvommxouqjhg.supabase.co/functions/v1/radar'
+const device=localStorage.driverId ||= crypto.randomUUID(),ids=['min','mass','cost','radius']
+let manual=JSON.parse(localStorage.manual||'[]'),remote={rows:[]},gps=null,last=0,watch,reg
+const conf=()=>({...Object.fromEntries(ids.map(i=>[i,Math.max(0,+$(i).value)])),gps})
+const post=async(orders,args={})=>{
+ const r=await fetch(api,{method:'POST',body:JSON.stringify({device,orders,...args}),signal:AbortSignal.timeout(20000)})
+ if(!r.ok)throw Error('Сервер не подтвердил подключение.')
+ return r.json()
 }
-area.onchange()
-let data,active=JSON.parse(localStorage.zones||'[0,1,2,3]'),reg
-const app=navigator.standalone||matchMedia('(display-mode: standalone)').matches
-if(app)el('help').textContent='Выберите районы. После включения придёт проверочное уведомление.'
-for(const c of channels)el('links').insertAdjacentHTML('beforeend','<a href="https://t.me/s/'+c+'">@'+c+'</a><br>')
 function draw(){
- el('zones').replaceChildren()
- names.forEach((name,i)=>{
- const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-pressed',active.includes(i))
- b.onclick=()=>{active=active.includes(i)?active.filter(n=>n!==i):[...active,i];localStorage.zones=JSON.stringify(active);draw();if(localStorage.on)el('hint').textContent='Нажмите «Сохранить и проверить», чтобы обновить подписку.'}
- el('zones').append(b)
- })
- el('off').hidden=!localStorage.on
- el('enable').textContent=localStorage.on?'Сохранить и проверить':'Включить уведомления'
- el('feed').replaceChildren()
- if(!data)return
- for(const a of data.rows.filter(a=>active.includes(a.z)&&Date.now()-a.time<3600000)){
- const item=document.createElement('article')
- item.innerHTML='<b></b><p></p><a>Первоисточник ↗</a>'
- item.firstChild.textContent=names[a.z]+' • '+clock(a.time)
- item.children[1].textContent=a.msg;item.lastChild.href='https://t.me/'+a.id;el('feed').append(item)
+ manual=manual.filter(x=>Date.now()-x.time<3600000);localStorage.manual=JSON.stringify(manual)
+ const seen=new Set()
+ const rows=[...manual,...remote.rows].filter(x=>Date.now()-x.time<3600000&&!seen.has(x.msg)&&seen.add(x.msg)).map(x=>score(x,conf()))
+ const near=(a,b)=>(a.near??9999)-(b.near??9999),net=(a,b)=>(b.net??-Infinity)-(a.net??-Infinity)
+ rows.sort((a,b)=>a.bad-b.bad||[net(a,b)||near(a,b)||b.pay-a.pay,near(a,b),net(a,b),b.pay-a.pay,b.time-a.time][$('sort').selectedIndex]||b.time-a.time)
+ $('feed').replaceChildren()
+ if(!rows.length)$('feed').innerHTML='<p>Заявок пока нет. Добавьте канал или вставьте сообщение диспетчера.</p>'
+ for(const x of rows){
+ const card=document.createElement('article')
+ const line=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;card.append(e);return e}
+ line('small',(x.id?'Telegram':'Добавлено вручную')+' · '+new Date(x.time).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit'}))
+ line('h2',(x.from||'Уточните подачу')+' · '+(x.pay?x.pay+' ₽':'Цена неизвестна'))
+ line('small',(x.near!=null?'≈ '+x.near+' км до подачи':'Нет расстояния до подачи')+' · '+(x.km?x.km+' км перевозка':'Пробег неизвестен')+' · '+(x.mass?x.mass+' т':'Масса неизвестна'))
+ line('b',x.bad?'Вне заданных условий':x.net!=null?'Остаток ≈ '+x.net+' ₽':'Недостаточно данных для остатка')
+ line('p',x.msg)
+ if(x.id)line('a','Открыть заявку ↗').href='https://t.me/'+x.id
+ if(x.start)line('a','Карта района ↗').href='https://yandex.ru/maps/?ll='+x.start[1]+','+x.start[0]+'&z=13'
+ if(!x.id)line('button','Убрать').onclick=()=>{manual=manual.filter(r=>r.msg!==x.msg);draw()}
+ $('feed').append(card)
  }
- if(!el('feed').children.length)el('feed').innerHTML='<p>В сводке нет подходящих публикаций. На дорогах могут быть ДТП.</p>'
 }
-function clock(t){return new Date(t).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Moscow'})}
-async function refresh(){
- try{
- const r=await fetch(api,{cache:'no-store',signal:AbortSignal.timeout(12000)})
- const d=await r.json();if(!d.sources)throw Error()
- data=d;const ok=d.sources.filter(Boolean).length
- el('state').textContent=(Date.now()-d.checked>180000?'Сводка устарела · ':'')+'Проверка в '+clock(d.checked)+' МСК · '+ok+' из 5 каналов'
- }catch{el('state').textContent='Связь со сводками потеряна. Повторите позже.';data=null}
+for(const i of ids){$(i).value=localStorage['job'+i]||'';$(i).oninput=()=>{localStorage['job'+i]=$(i).value;draw()}}
+$('sort').onchange=draw
+$('add').onclick=()=>{
+ for(const msg of $('msg').value.trim().split(/\n\s*\n/))if(msg.trim())manual.unshift({msg:msg.trim(),time:Date.now()})
+ $('msg').value='';$('paste').open=false;draw()
+}
+$('gps').onclick=()=>{
+ if(!navigator.geolocation)return $('loc').textContent='Геолокация недоступна'
+ $('loc').textContent='Определяем местоположение…';$('stop').hidden=false
+ if(watch!==undefined)navigator.geolocation.clearWatch(watch)
+ watch=navigator.geolocation.watchPosition(p=>{
+ gps=[p.coords.latitude,p.coords.longitude].map(v=>+v.toFixed(2))
+ $('loc').textContent='Геопозиция обновлена в '+new Date().toLocaleTimeString('ru')+' · округлена до 0,01°'
+ draw()
+ if(Date.now()-last>60000&&localStorage.jobChannels){last=Date.now();post('gps',{gps}).catch(()=>$('loc').textContent='GPS только на устройстве')}
+ },()=>{$('loc').textContent='Не удалось получить GPS. Проверьте разрешение iPhone.'},{maximumAge:20000,timeout:15000})
+}
+$('stop').onclick=()=>{navigator.geolocation.clearWatch(watch);gps=null;last=0;$('stop').hidden=true;$('loc').textContent='Определение остановлено';draw();post('gps',{gps:null}).catch(()=>$('loc').textContent='Сервер не подтвердил отключение. Позиция устареет за 15 минут.')}
+const list=()=>JSON.parse(localStorage.jobChannels||'[]')
+$('channels').value=list().join('\n')
+function show(){
+ $('status').textContent=list().length?(!remote.sources?'Проверяем каналы…':(Date.now()-remote.checked>180000?'Данные устарели · ':'')+'Доступно каналов '+remote.sources.filter(Boolean).length+' из '+list().length+' · '+new Date(remote.checked).toLocaleTimeString('ru')):'Автопоиск не подключён'
+ $('info').textContent=list().map((n,i)=>'@'+n+(remote.sources?.[i]?' ✓':' · нет доступа')).join(' / ')
  draw()
 }
-async function change(stop){
- const hint=el('hint')
- if(!app)return hint.textContent='Сначала добавьте страницу на экран Домой через меню «Поделиться» в Safari.'
- if(!reg||!data?.key)return hint.textContent='Нет связи с сервисом уведомлений. Обновите страницу.'
- try{
- if(!stop){
- if(!active.length)return hint.textContent='Выберите хотя бы один район.'
- if(await Notification.requestPermission()!=='granted')return hint.textContent='Разрешите уведомления для «Север» в настройках iPhone.'
- }
- hint.textContent='Проверяем соединение…'
- let sub=await reg.pushManager.getSubscription()
- if(!sub&&!stop)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(data.key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))})
- if(sub){
- const r=await fetch(api,{method:'POST',body:JSON.stringify({sub,zones:stop?[]:active})})
- if(!r.ok)throw Error()
- if(stop)await sub.unsubscribe()
- }
- if(stop)delete localStorage.on;else localStorage.on='1'
- hint.textContent=stop?'Отключено':'Apple приняла проверочное уведомление. Проверьте его на телефоне.'
- draw()
- }catch{hint.textContent='Подключение не подтверждено. Проверьте разрешения и повторите попытку.'}
-}
-el('enable').onclick=()=>change(false);el('off').onclick=()=>change(true)
+async function refresh(){try{if(list().length)remote=await post('read');show()}catch{$('status').textContent='Нет связи с лентой'}}
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(r=>reg=r)
-el('check').onclick=refresh;draw();refresh();setInterval(refresh,60000)
+$('save').onclick=async()=>{
+ const channels=[...new Set($('channels').value.trim().split(/\s+/).map(s=>s.replace(/^(https?:\/\/)?t\.me\/(s\/)?|^@/,'').replace(/\/$/,'')))]
+ if(channels.length>5||channels.some(s=>!/^\w{5,32}$/.test(s)))return $('info').textContent='Введите от 1 до 5 имён публичных каналов.'
+ try{
+ if(!reg||!window.Notification||await Notification.requestPermission()!=='granted')throw Error('Откройте с экрана Домой и разрешите уведомления.')
+ $('info').textContent='Проверяем доступ…'
+ let sub=await reg.pushManager.getSubscription()
+ if(!sub){
+ const {key}=await (await fetch(api)).json()
+ sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:Uint8Array.from(atob(key.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))})
+ const r=await fetch(api,{method:'POST',body:JSON.stringify({sub,zones:[-1]})})
+ if(!r.ok)throw Error('Подписка не подтверждена')
+ }
+ remote=await post('save',{channels,conf:conf(),endpoint:sub.endpoint})
+ localStorage.jobChannels=JSON.stringify(channels);show()
+ }catch(e){$('info').textContent=e.message}
+}
+$('remove').onclick=async()=>{try{await post('remove');delete localStorage.jobChannels;remote={rows:[]};$('channels').value='';show()}catch{$('info').textContent='Отключение не подтверждено'}}
+$('reload').onclick=refresh;show();refresh();setInterval(refresh,60000)
 </script></html>
